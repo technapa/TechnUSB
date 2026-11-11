@@ -1,0 +1,38 @@
+﻿param([Parameter(Mandatory=$true)][string]$Request, [switch]$ValidateOnly)
+$ErrorActionPreference = 'Stop'
+$ProgressPreference = 'SilentlyContinue'
+try {
+    $r = [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String($Request)) | ConvertFrom-Json
+    if ($r.FileSystem -cnotin @('FAT32','exFAT','NTFS')) { throw 'Format non pris en charge.' }
+    $max = 32
+    if ($r.FileSystem -eq 'FAT32') { $max = 11 }
+    if ($r.FileSystem -eq 'exFAT') { $max = 15 }
+    if ([string]::IsNullOrWhiteSpace($r.Name) -or $r.Name.Length -gt $max -or $r.Name -match '[\x00-\x1f\\/:*?"<>|+.,;=\[\]]') { throw 'Nom invalide.' }
+    if ([string]::IsNullOrWhiteSpace($r.DiskId)) { throw 'Identité du disque inconnue.' }
+    $d = Get-Disk -Number ([int]$r.DiskNumber)
+    if ($d.UniqueId -cne $r.DiskId -or $d.Size -ne [long]$r.DiskSize -or ([string]$d.SerialNumber).Trim() -cne $r.Serial) { throw 'Le disque a changé. Formatage refusé.' }
+    if ($d.IsBoot -or $d.IsSystem -or $d.IsReadOnly -or $d.IsOffline -or $d.BusType -notin @('USB','SD','MMC','1394')) { throw 'Disque interne ou protégé. Formatage refusé.' }
+    $partitions = @(Get-Partition -DiskNumber $d.Number -ErrorAction SilentlyContinue)
+    if (@($partitions | Where-Object { $_.IsBoot -or $_.IsSystem }).Count -gt 0) { throw 'Partition système détectée.' }
+    # Refuse pagefile/crash-dump volumes as well, even on external non-boot disks.
+    $pages = @(Get-CimInstance Win32_PageFileUsage -ErrorAction Stop)
+    foreach ($p in $partitions) {
+        if ($p.DriveLetter -match '^[A-Z]$' -and @($pages | Where-Object { $_.Name.StartsWith(([string]$p.DriveLetter + ':'), [StringComparison]::OrdinalIgnoreCase) }).Count -gt 0) { throw "Un fichier d'échange se trouve sur ce disque." }
+    }
+    if ($r.FileSystem -eq 'FAT32' -and $d.Size -gt 32GB) { throw 'FAT32 limité à 32 Gio dans TechnUSB.' }
+    if ($ValidateOnly) { Write-Output 'Validation OK. Aucune modification.'; exit 0 }
+    # The selected CIM disk object preserves its identity through the destructive operation.
+    $d | Clear-Disk -RemoveData -RemoveOEM -Confirm:$false
+    $fresh = Get-Disk -Number $d.Number
+    if ($fresh.UniqueId -cne $r.DiskId -or $fresh.Size -ne [long]$r.DiskSize) { throw 'Le disque a changé pendant le formatage.' }
+    if ($fresh.PartitionStyle -eq 'RAW') { $fresh | Initialize-Disk -PartitionStyle GPT -PassThru | Out-Null }
+    elseif ($fresh.PartitionStyle -ne 'GPT') { throw 'Impossible de créer la table GPT.' }
+    $partition = $fresh | New-Partition -UseMaximumSize -AssignDriveLetter
+    $partition | Format-Volume -FileSystem $r.FileSystem -NewFileSystemLabel $r.Name -Confirm:$false -Force | Out-Null
+    exit 0
+} catch {
+    if ($ValidateOnly) { Write-Output $_.Exception.Message; exit 1 }
+    Add-Type -AssemblyName PresentationFramework
+    [System.Windows.MessageBox]::Show($_.Exception.Message, 'TechnUSB — formatage interrompu', 'OK', 'Error') | Out-Null
+    exit 1
+}
