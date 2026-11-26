@@ -1,0 +1,149 @@
+<Window x:Class="TechnUSB.SettingsWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Paramètres — TechnUSB"
+        Width="660" Height="560" MinWidth="560" MinHeight="420"
+        WindowStartupLocation="CenterOwner" ResizeMode="CanResize" ShowInTaskbar="False"
+        Background="{DynamicResource BgBrush}"
+        Foreground="{DynamicResource TextBrush}"
+        FontFamily="{StaticResource UiFont}" FontSize="12"
+        TextOptions.TextFormattingMode="Display"
+        Icon="/Assets/TechnUSB-Windows.ico">
+    <Window.Resources>
+        <!-- Pastille de couleur prédéfinie : Tag = #RRGGBB -->
+        <Style x:Key="SwatchButton" TargetType="Button">
+            <Setter Property="Width" Value="26" />
+            <Setter Property="Height" Value="26" />
+            <Setter Property="Margin" Value="0,0,6,0" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="Bd" Background="{TemplateBinding Background}" CornerRadius="8" BorderBrush="{DynamicResource BorderBrushKey}" BorderThickness="1" />
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Bd" Property="BorderBrush" Value="{DynamicResource TextBrush}" />
+                                <Setter TargetName="Bd" Property="BorderThickness" Value="2" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <Style x:Key="RowLabel" TargetType="TextBlock">
+            <Setter Property="Foreground" Value="{DynamicResource MutedBrush}" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+            <Setter Property="TextWrapping" Value="Wrap" />
+            <Setter Property="Margin" Value="0,0,12,0" />
+        </Style>
+    </Window.Resources>
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="56" />
+            <RowDefinition Height="*" />
+            <RowDefinition Height="56" />
+        </Grid.RowDefinitions>
+
+        <Border Background="{DynamicResource PanelBrush}" BorderBrush="{DynamicResource CardBorderBrush}" BorderThickness="0,0,0,1" Padding="20,0">
+            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                <Path Data="{StaticResource IcoSettings}" Style="{StaticResource TnCardIcon}" />
+                <TextBlock Text="Paramètres" FontSize="15" FontWeight="SemiBold" VerticalAlignment="Center" />
+            </StackPanel>
+        </Border>
+
+        <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto">
+            <StackPanel Margin="20,18,20,4">
+                <!-- Thème -->
+                <Border Style="{StaticResource TnCard}">
+                    <StackPanel>
+                        <Border Style="{StaticResource TnCardHeader}">
+                            <TextBlock Text="Thème" Style="{StaticResource TnCardTitle}" />
+                        </Border>
+                        <StackPanel Margin="18,14,18,16" Orientation="Horizontal">
+                            <TextBlock Text="Apparence générale :" Style="{StaticResource RowLabel}" Width="200" />
+                            <Border Background="{DynamicResource PillBrush}" CornerRadius="12" Padding="4">
+                                <StackPanel Orientation="Horizontal">
+                                    <RadioButton x:Name="ThemeLight" GroupName="Theme" Style="{StaticResource TnSegmentRadio}" Content="Clair" Checked="Theme_Checked" />
+                                    <RadioButton x:Name="ThemeDark" GroupName="Theme" Style="{StaticResource TnSegmentRadio}" Content="Sombre" Checked="Theme_Checked" />
+                                </StackPanel>
+                            </Border>
+                        </StackPanel>
+                    </StackPanel>
+                </Border>
+
+                <!-- Apparence : couleurs de contraste -->
+                <Border Style="{StaticResource TnCard}">
+                    <StackPanel>
+                        <Border Style="{StaticResource TnCardHeader}">
+                            <DockPanel>
+                                <Button DockPanel.Dock="Right" Style="{StaticResource TnDialogButton}" Padding="10,4" Content="Couleurs par défaut" Click="ResetColors_Click" />
+                                <StackPanel>
+                                    <TextBlock Text="Apparence — couleurs de contraste" Style="{StaticResource TnCardTitle}" />
+                                    <TextBlock Text="Aperçu immédiat. Format #RRGGBB ; vide = couleur du thème. Le texte passe automatiquement en blanc ou en noir pour rester lisible."
+                                               Style="{StaticResource TnMeta}" Margin="0,4,12,0" />
+                                </StackPanel>
+                            </DockPanel>
+                        </Border>
+                        <StackPanel Margin="18,14,18,16">
+                            <Grid Margin="0,0,0,10">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="200" />
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <TextBlock Text="Boutons principaux &amp; sélection :" Style="{StaticResource RowLabel}" />
+                                <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                                    <Button Style="{StaticResource SwatchButton}" Background="#0F62FE" Tag="#0F62FE" ToolTip="Bleu TN" Click="AccentSwatch_Click" />
+                                    <Button Style="{StaticResource SwatchButton}" Background="#2E8B7A" Tag="#2E8B7A" ToolTip="Sarcelle" Click="AccentSwatch_Click" />
+                                    <Button Style="{StaticResource SwatchButton}" Background="#EA670C" Tag="#EA670C" ToolTip="Orange TechNapa" Click="AccentSwatch_Click" />
+                                    <Button Style="{StaticResource SwatchButton}" Background="#6929C4" Tag="#6929C4" ToolTip="Violet" Click="AccentSwatch_Click" />
+                                    <Button Style="{StaticResource SwatchButton}" Background="#DA1E28" Tag="#DA1E28" ToolTip="Rouge" Click="AccentSwatch_Click" />
+                                    <Button Style="{StaticResource SwatchButton}" Background="#262626" Tag="#262626" ToolTip="Graphite" Click="AccentSwatch_Click" />
+                                </StackPanel>
+                                <TextBox x:Name="AccentBox" Grid.Column="2" Width="100" Height="28" HorizontalAlignment="Left" Margin="6,0,0,0" ToolTip="Couleur d’accent (#RRGGBB)" TextChanged="ColorBox_TextChanged" />
+                            </Grid>
+                            <Grid Margin="0,0,0,10">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="200" />
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <TextBlock Text="Texte et icônes sur les boutons principaux &amp; la sélection :" Style="{StaticResource RowLabel}" />
+                                <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                                    <Button Style="{StaticResource SwatchButton}" Background="#FFFFFF" Tag="#FFFFFF" ToolTip="Blanc" BorderBrush="{DynamicResource BorderStrongBrush}" Click="AccentTextSwatch_Click" />
+                                    <Button Style="{StaticResource SwatchButton}" Background="#16181D" Tag="#16181D" ToolTip="Noir" Click="AccentTextSwatch_Click" />
+                                </StackPanel>
+                                <TextBox x:Name="AccentTextBox" Grid.Column="2" Width="100" Height="28" HorizontalAlignment="Left" Margin="6,0,0,0"
+                                         ToolTip="Vide = Automatique (blanc ou noir selon le contraste)" TextChanged="ColorBox_TextChanged" />
+                            </Grid>
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="200" />
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <TextBlock Text="Bandeau de contraste :" Style="{StaticResource RowLabel}" />
+                                <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                                    <Button Style="{StaticResource SwatchButton}" Background="#16181D" Tag="#16181D" ToolTip="Noir" Click="BannerSwatch_Click" />
+                                    <Button Style="{StaticResource SwatchButton}" Background="#0B1F3A" Tag="#0B1F3A" ToolTip="Bleu nuit" Click="BannerSwatch_Click" />
+                                    <Button Style="{StaticResource SwatchButton}" Background="#0E3B36" Tag="#0E3B36" ToolTip="Sarcelle foncé" Click="BannerSwatch_Click" />
+                                    <Button Style="{StaticResource SwatchButton}" Background="#3A1F0B" Tag="#3A1F0B" ToolTip="Brun" Click="BannerSwatch_Click" />
+                                    <Button Style="{StaticResource SwatchButton}" Background="#0F62FE" Tag="#0F62FE" ToolTip="Bleu TN" Click="BannerSwatch_Click" />
+                                    <Button Style="{StaticResource SwatchButton}" Background="#E3E7ED" Tag="#E3E7ED" ToolTip="Gris clair" Click="BannerSwatch_Click" />
+                                </StackPanel>
+                                <TextBox x:Name="BannerBox" Grid.Column="2" Width="100" Height="28" HorizontalAlignment="Left" Margin="6,0,0,0" ToolTip="Vide = bandeau discret du thème" TextChanged="ColorBox_TextChanged" />
+                            </Grid>
+                        </StackPanel>
+                    </StackPanel>
+                </Border>
+            </StackPanel>
+        </ScrollViewer>
+
+        <Border Grid.Row="2" Background="{DynamicResource PanelBrush}" BorderBrush="{DynamicResource CardBorderBrush}" BorderThickness="0,1,0,0" Padding="20,0">
+            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
+                <Button Content="Annuler" Style="{StaticResource TnDialogButton}" Margin="0,0,8,0" IsCancel="True" Click="Cancel_Click" />
+                <Button Content="Enregistrer" Style="{StaticResource TnPrimaryButton}" Padding="16,7" IsDefault="True" Click="Save_Click" />
+            </StackPanel>
+        </Border>
+    </Grid>
+</Window>

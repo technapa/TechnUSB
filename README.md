@@ -8,6 +8,8 @@ Dans `dist\TechnUSB`, double-cliquer sur **TechnUSB.exe**. La version portable i
 
 Brancher un disque USB puis le sélectionner à gauche. La liste s’actualise toutes les dix secondes ; le bouton Actualiser permet une détection immédiate. Les disques internes sont masqués par défaut. Les supports masqués individuellement sont mémorisés dans `%LOCALAPPDATA%\TechnUSB\preferences.json`.
 
+Interface à la charte TN v2 « TN Bibliothèque » (`C:\Dev\TN-STYLE.md`) : barre supérieure avec contrôle segmenté « Supports externes | Tous les disques », bandeau d'état, barre latérale (types de disques, recherche, volumes), cartes sur canevas gris. Thème clair ou sombre et couleurs de contraste (accent, texte sur l'accent, bandeau) réglables dans les Paramètres. La taille et la position des fenêtres sont restaurées à la réouverture. Ces réglages sont dans `%LOCALAPPDATA%\TechnUSB\settings.json`. L'icône est générée par `Assets\make_icon.py` (Python + Pillow).
+
 ## Fonctions
 
 - Informations du volume et du matériel, capacités, secteur logique, série, bus, VID/PID et vitesse USB lorsque le pilote du hub les expose. Copie des informations et ouverture dans l’Explorateur.

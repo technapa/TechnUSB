@@ -17,13 +17,18 @@ public partial class MainWindow : Window
     bool busy, formatting, refreshing;
     CancellationTokenSource? operation;
     readonly DispatcherTimer timer = new() { Interval = TimeSpan.FromSeconds(10) };
-    readonly string settingsPath = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "TechnUSB", "preferences.json");
+    readonly string settingsPath = Path.Combine(AppSettings.Folder, "preferences.json");
+    enum StatusKind { Ok, Busy, Error }
     readonly Dictionary<string, string> reports = [];
     readonly Dictionary<string, string> speedReports = [];
     public MainWindow()
     {
         InitializeComponent();
-        try { if (File.Exists(settingsPath)) hidden = JsonSerializer.Deserialize<HashSet<string>>(File.ReadAllText(settingsPath)) ?? []; } catch (Exception ex) when (ex is IOException or JsonException or UnauthorizedAccessException) { Status.Text = "Préférences indisponibles."; }
+        var s = App.Settings;
+        WindowPlacement.Restore(this, s.WindowLeft, s.WindowTop, s.WindowWidth, s.WindowHeight, s.WindowMaximized);
+        UpdateThemeButton();
+        FooterText.Text = $"TechnUSB {typeof(MainWindow).Assembly.GetName().Version?.ToString(3)} · Windows · Édition native";
+        try { if (File.Exists(settingsPath)) hidden = JsonSerializer.Deserialize<HashSet<string>>(File.ReadAllText(settingsPath)) ?? []; } catch (Exception ex) when (ex is IOException or JsonException or UnauthorizedAccessException) { SetStatus("Préférences indisponibles.", StatusKind.Error); }
         Loaded += async (_, _) =>
         {
             await RefreshAsync();
@@ -58,26 +63,31 @@ public partial class MainWindow : Window
         if (busy || refreshing) return;
         refreshing = true;
         RefreshButton.IsEnabled = false;
-        if (!background) Status.Text = "Détection des disques…";
+        if (!background) SetStatus("Détection des disques…", StatusKind.Busy);
         try
         {
             var identity = selected?.Identity;
             disks = await StorageService.EnumerateAsync();
             ApplyFilter(identity);
-            if (!background) Status.Text = disks.Count == 0 ? "Aucun volume monté détecté." : $"{disks.Count} volume(s) détecté(s). Sélectionnez un disque.";
+            if (!background) SetStatus(disks.Count == 0 ? "Aucun volume monté détecté." : $"{disks.Count} volume(s) détecté(s). Sélectionnez un disque.");
         }
-        catch (Exception ex) { Status.Text = ex.Message; }
+        catch (Exception ex) { SetStatus(ex.Message, StatusKind.Error); }
         finally { refreshing = false; RefreshButton.IsEnabled = !busy; }
     }
     void ApplyFilter(string? identity = null)
     {
-        if (DriveList == null) return;
+        if (DriveList == null || CatAll == null || HiddenFilter == null || SearchBox == null || InternalFilter == null) return;
         identity ??= selected?.Identity;
-        string category = (CategoryFilter.SelectedItem as ComboBoxItem)?.Content?.ToString() ?? "Tous les types";
-        var visible = disks.Where(d => (InternalFilter.IsChecked == true || d.External) && (HiddenFilter.IsChecked == true || !hidden.Contains(d.Identity)) && (category == "Tous les types" || d.Category == category)).OrderBy(d => d.Category).ThenBy(d => d.Title).ToList();
+        string category = new[] { CatUsbKeys, CatUsbDisks, CatOther }.FirstOrDefault(r => r.IsChecked == true)?.Content?.ToString() ?? "";
+        string query = SearchBox.Text.Trim();
+        bool Matches(DiskVolume d) => query.Length == 0 || new[] { d.Title, d.Letter, d.Model, d.Vendor, d.FileSystem }.Any(v => v.Contains(query, StringComparison.CurrentCultureIgnoreCase));
+        var visible = disks.Where(d => (InternalFilter.IsChecked == true || d.External) && (HiddenFilter.IsChecked == true || !hidden.Contains(d.Identity)) && (category.Length == 0 || d.Category == category) && Matches(d)).OrderBy(d => d.Category).ThenBy(d => d.Title).ToList();
         DriveList.ItemsSource = visible;
         DriveList.SelectedItem = visible.FirstOrDefault(d => d.Identity == identity);
-        EmptyState.Text = visible.Count == 0 ? "Aucun disque ne correspond aux filtres.\n\nBranchez un support externe ou affichez les disques internes." : "Sélectionnez un disque dans la liste.";
+        VolumeCount.Text = visible.Count.ToString();
+        int hiddenCount = disks.Count(d => hidden.Contains(d.Identity));
+        BannerMeta.Text = $"{disks.Count} volume(s) détecté(s) · {visible.Count} affiché(s)" + (hiddenCount > 0 ? $" · {hiddenCount} masqué(s)" : "");
+        EmptyStateText.Text = visible.Count == 0 ? "Aucun disque ne correspond aux filtres. Branchez un support externe ou affichez tous les disques." : "Sélectionnez un disque dans la liste.";
     }
     void Drive_Changed(object sender, SelectionChangedEventArgs e)
     {
@@ -88,7 +98,7 @@ public partial class MainWindow : Window
         DriveTitle.Text = selected.Title;
         DriveSubtitle.Text = $"{selected.Model} · {selected.Bus} · {selected.Category}";
         InfoRows.ItemsSource = selected.Fields;
-        HideButton.Content = hidden.Contains(selected.Identity) ? "Réafficher" : "Masquer";
+        HideLabel.Text = hidden.Contains(selected.Identity) ? "Réafficher" : "Masquer";
         FormatNotice.Text = selected.CanFormat ? $"Toutes les partitions et toutes les données du disque {selected.DiskNumber} ({DiskVolume.Bytes(selected.DiskSize)}) seront effacées. Une autorisation administrateur sera demandée." : "Formatage désactivé pour ce disque : interne, protégé, inconnu ou en lecture seule.";
         DiagnosticOutput.Text = reports.GetValueOrDefault(selected.Identity, "");
         SpeedOutput.Text = speedReports.GetValueOrDefault(selected.Identity, "");
@@ -96,7 +106,7 @@ public partial class MainWindow : Window
     }
     void UpdateControls()
     {
-        DriveList.IsEnabled = InternalFilter.IsEnabled = CategoryFilter.IsEnabled = HiddenFilter.IsEnabled = HideButton.IsEnabled = !busy;
+        DriveList.IsEnabled = ExternalOnly.IsEnabled = InternalFilter.IsEnabled = CatAll.IsEnabled = CatUsbKeys.IsEnabled = CatUsbDisks.IsEnabled = CatOther.IsEnabled = HiddenFilter.IsEnabled = SearchBox.IsEnabled = HideButton.IsEnabled = !busy;
         RefreshButton.IsEnabled = !busy && !refreshing;
         DiagnosticButton.IsEnabled = SpeedButton.IsEnabled = selected != null && !selected.ReadOnly && !busy;
         TestSize.IsEnabled = !busy;
@@ -113,16 +123,16 @@ public partial class MainWindow : Window
         operation = new CancellationTokenSource();
         UpdateControls();
         Progress.Value = 0;
-        Status.Text = "Vérification du support…";
-        var progress = new Progress<TestProgress>(p => { Status.Text = p.Message; Progress.Value = p.Percent; });
+        SetStatus("Vérification du support…", StatusKind.Busy);
+        var progress = new Progress<TestProgress>(p => { SetStatus(p.Message, StatusKind.Busy); Progress.Value = p.Percent; });
         try
         {
             await StorageService.RevalidateAsync(drive, operation.Token);
             await body(drive, progress, operation.Token);
-            Status.Text = "Opération terminée.";
+            SetStatus("Opération terminée.");
         }
-        catch (OperationCanceledException) { Status.Text = "Opération annulée. Fichiers temporaires supprimés."; }
-        catch (Exception ex) { Status.Text = "Échec : " + ex.Message; }
+        catch (OperationCanceledException) { SetStatus("Opération annulée. Fichiers temporaires supprimés."); }
+        catch (Exception ex) { SetStatus("Échec : " + ex.Message, StatusKind.Error); }
         finally { busy = false; operation.Dispose(); operation = null; UpdateControls(); }
     }
     async void Speed_Click(object sender, RoutedEventArgs e)
@@ -172,34 +182,51 @@ public partial class MainWindow : Window
             if (!ConfirmErase(drive, fs)) return;
             busy = formatting = true;
             UpdateControls();
-            Status.Text = "Formatage en cours. Ne débranchez pas le disque…";
+            SetStatus("Formatage en cours. Ne débranchez pas le disque…", StatusKind.Busy);
             await StorageService.RevalidateAsync(drive, CancellationToken.None);
             int code = await StorageService.FormatAsync(drive, fs, label);
-            Status.Text = code == 0 ? "Formatage terminé." : "Formatage interrompu ou échoué. Vérifiez l’état du disque avant de l’utiliser.";
+            if (code == 0) SetStatus("Formatage terminé."); else SetStatus("Formatage interrompu ou échoué. Vérifiez l’état du disque avant de l’utiliser.", StatusKind.Error);
             reports.Remove(drive.Identity); speedReports.Remove(drive.Identity);
         }
-        catch (Win32Exception ex) when (ex.NativeErrorCode == 1223) { Status.Text = "Autorisation administrateur annulée."; }
+        catch (Win32Exception ex) when (ex.NativeErrorCode == 1223) { SetStatus("Autorisation administrateur annulée."); }
         catch (Exception ex) { MessageBox.Show(this, ex.Message, "TechnUSB", MessageBoxButton.OK, MessageBoxImage.Warning); }
         finally { busy = formatting = false; UpdateControls(); await RefreshAsync(true); }
     }
     bool ConfirmErase(DiskVolume drive, string fs)
     {
-        var dialog = new Window { Title = "Confirmer l’effacement du disque", Owner = this, Width = 530, SizeToContent = SizeToContent.Height, ResizeMode = ResizeMode.NoResize, WindowStartupLocation = WindowStartupLocation.CenterOwner };
-        var panel = new StackPanel { Margin = new Thickness(24) };
-        panel.Children.Add(new TextBlock { Text = $"Effacer entièrement le disque {drive.DiskNumber} ?", FontSize = 23, FontWeight = FontWeights.SemiBold, TextWrapping = TextWrapping.Wrap });
-        panel.Children.Add(new TextBlock { Text = $"{drive.Model}\n{drive.Title} · {DiskVolume.Bytes(drive.DiskSize)}\n\nTOUTES les partitions et données de ce disque seront supprimées et remplacées par un volume {fs} en GPT.\n\nPour confirmer, saisissez EFFACER {drive.DiskNumber} :", TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 18, 0, 14) });
-        var input = new TextBox(); panel.Children.Add(input);
-        var buttons = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(0, 20, 0, 0) };
-        var cancel = new Button { Content = "Annuler", IsCancel = true };
-        var confirm = new Button { Content = "Effacer définitivement", IsEnabled = false, Foreground = Brushes.Firebrick };
+        var dialog = new Window
+        {
+            Title = "Confirmer l’effacement du disque", Owner = this, Width = 540, SizeToContent = SizeToContent.Height, ResizeMode = ResizeMode.NoResize,
+            WindowStartupLocation = WindowStartupLocation.CenterOwner, ShowInTaskbar = false, FontFamily = (FontFamily)FindResource("UiFont"), FontSize = 12.5
+        };
+        dialog.SetResourceReference(BackgroundProperty, "PanelBrush");
+        dialog.SetResourceReference(ForegroundProperty, "TextBrush");
+        var root = new DockPanel();
+        var footer = new Border { BorderThickness = new Thickness(0, 1, 0, 0), Padding = new Thickness(24, 14, 24, 14) };
+        footer.SetResourceReference(Border.BackgroundProperty, "PanelAltBrush");
+        footer.SetResourceReference(Border.BorderBrushProperty, "CardBorderBrush");
+        DockPanel.SetDock(footer, Dock.Bottom);
+        var panel = new StackPanel { Margin = new Thickness(24, 22, 24, 20) };
+        var title = new TextBlock { Text = $"Effacer entièrement le disque {drive.DiskNumber} ?", FontSize = 18, FontWeight = FontWeights.SemiBold, TextWrapping = TextWrapping.Wrap };
+        var body = new TextBlock { Text = $"{drive.Model}\n{drive.Title} · {DiskVolume.Bytes(drive.DiskSize)}\n\nTOUTES les partitions et données de ce disque seront supprimées et remplacées par un volume {fs} en GPT.\n\nPour confirmer, saisissez EFFACER {drive.DiskNumber} :", TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 14, 0, 12) };
+        body.SetResourceReference(TextBlock.ForegroundProperty, "MutedBrush");
+        var input = new TextBox { Height = 32, FontSize = 13 };
+        panel.Children.Add(title); panel.Children.Add(body); panel.Children.Add(input);
+        var buttons = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right };
+        var cancel = new Button { Content = "Annuler", IsCancel = true, Margin = new Thickness(0, 0, 8, 0), Style = (Style)FindResource("TnDialogButton") };
+        var confirm = new Button { Content = "Effacer définitivement", IsEnabled = false, Padding = new Thickness(16, 7, 16, 7), Style = (Style)FindResource("TnDangerButton") };
         input.TextChanged += (_, _) => confirm.IsEnabled = input.Text == $"EFFACER {drive.DiskNumber}";
         confirm.Click += (_, _) => dialog.DialogResult = true;
-        buttons.Children.Add(cancel); buttons.Children.Add(confirm); panel.Children.Add(buttons); dialog.Content = panel;
+        buttons.Children.Add(cancel); buttons.Children.Add(confirm);
+        footer.Child = buttons;
+        root.Children.Add(footer); root.Children.Add(panel);
+        dialog.Content = root;
+        dialog.Loaded += (_, _) => input.Focus();
         return dialog.ShowDialog() == true;
     }
     async void Refresh_Click(object sender, RoutedEventArgs e) => await RefreshAsync();
     void Filter_Click(object sender, RoutedEventArgs e) => ApplyFilter();
-    void Category_Changed(object sender, SelectionChangedEventArgs e) => ApplyFilter();
+    void Search_Changed(object sender, TextChangedEventArgs e) => ApplyFilter();
     void Open_Click(object sender, RoutedEventArgs e) { if (selected != null) Process.Start(new ProcessStartInfo("explorer.exe", selected.Root) { UseShellExecute = true }); }
     void Hide_Click(object sender, RoutedEventArgs e)
     {
@@ -213,9 +240,39 @@ public partial class MainWindow : Window
     void CopyDiagnostic_Click(object sender, RoutedEventArgs e) { if (DiagnosticOutput.Text.Length > 0) Clipboard.SetText(DiagnosticOutput.Text); }
     void CopySpeed_Click(object sender, RoutedEventArgs e) { if (selected != null && SpeedOutput.Text.Length > 0) Clipboard.SetText(selected.Title + "\n" + SpeedOutput.Text); }
     void Cancel_Click(object sender, RoutedEventArgs e) => operation?.Cancel();
+    void SetStatus(string text, StatusKind kind = StatusKind.Ok)
+    {
+        Status.Text = text;
+        Status.ToolTip = text;
+        StatusDot.SetResourceReference(System.Windows.Shapes.Shape.FillProperty, kind switch { StatusKind.Busy => "AccentBrush", StatusKind.Error => "DangerBrush", _ => "SuccessBrush" });
+    }
+    void UpdateThemeButton()
+    {
+        ThemeLabel.Text = App.IsDark ? "Thème clair" : "Thème sombre";
+        ThemeIcon.Data = (Geometry)FindResource(App.IsDark ? "IcoSun" : "IcoMoon");
+    }
+    void Theme_Click(object sender, RoutedEventArgs e)
+    {
+        App.Settings.Theme = App.IsDark ? "light" : "dark";
+        App.ApplyTheme(App.Settings);
+        App.Settings.Save();
+        UpdateThemeButton();
+    }
+    void Settings_Click(object sender, RoutedEventArgs e)
+    {
+        new SettingsWindow { Owner = this }.ShowDialog();
+        UpdateThemeButton();
+    }
     void OnClosing(object? sender, CancelEventArgs e)
     {
-        if (busy) { e.Cancel = true; if (!formatting) { operation?.Cancel(); Status.Text = "Annulation en cours. Fermez la fenêtre après la fin de l’opération."; } else Status.Text = "Attendez la fin du formatage avant de fermer."; }
-        else timer.Stop();
+        if (busy) { e.Cancel = true; if (!formatting) { operation?.Cancel(); SetStatus("Annulation en cours. Fermez la fenêtre après la fin de l’opération.", StatusKind.Busy); } else SetStatus("Attendez la fin du formatage avant de fermer.", StatusKind.Busy); return; }
+        timer.Stop();
+        if (Environment.GetCommandLineArgs().Contains("--smoke-test")) return;
+        var bounds = WindowPlacement.Capture(this);
+        if (bounds.IsEmpty || bounds.Width <= 0) return;
+        var s = App.Settings;
+        (s.WindowLeft, s.WindowTop, s.WindowWidth, s.WindowHeight) = (bounds.Left, bounds.Top, bounds.Width, bounds.Height);
+        s.WindowMaximized = WindowState == WindowState.Maximized;
+        s.Save();
     }
 }
