@@ -15,6 +15,8 @@
 
 [English](#english) · [Français](#français)
 
+**[Download the latest version · Télécharger la dernière version](https://github.com/technapa/TechnUSB/releases/latest)**
+
 </div>
 
 <p align="center">
@@ -65,11 +67,11 @@ Volume label limits: 11 characters for FAT32, 15 for exFAT, 32 for NTFS. FAT32 i
 
 ### Getting started
 
-1. Build the portable version (see below), or use an existing `dist\TechnUSB` folder.
+1. Download `TechnUSB-<version>-Windows-x64.zip` from the [latest release](https://github.com/technapa/TechnUSB/releases/latest) and extract it into a folder.
 2. Double-click **TechnUSB.exe**. Keep the `Scripts` folder next to the executable: inventory and formatting rely on it.
 3. Plug in a USB drive and select it in the left sidebar.
 
-To copy TechnUSB to another PC, copy the whole `dist\TechnUSB` folder (or the `TechnUSB-Windows-x64.zip` archive).
+The executable is not digitally signed, so Windows SmartScreen may show a warning on first launch. To install TechnUSB on another PC, copy the extracted folder or the zip archive. You can also build the portable version yourself (see below): it is written to `dist\TechnUSB`.
 
 ### Settings and stored data
 
@@ -178,11 +180,11 @@ Longueur maximale du nom de volume : 11 caractères en FAT32, 15 en exFAT, 32 en
 
 ### Démarrer
 
-1. Compiler la version portable (voir ci-dessous) ou utiliser un dossier `dist\TechnUSB` existant.
+1. Télécharger `TechnUSB-<version>-Windows-x64.zip` depuis la [dernière release](https://github.com/technapa/TechnUSB/releases/latest) et l'extraire dans un dossier.
 2. Double-cliquer sur **TechnUSB.exe**. Conserver le dossier `Scripts` à côté de l'exécutable : l'inventaire et le formatage en dépendent.
 3. Brancher un support USB puis le sélectionner dans la barre latérale.
 
-Pour installer TechnUSB sur un autre PC, copier tout le dossier `dist\TechnUSB` (ou l'archive `TechnUSB-Windows-x64.zip`).
+L'exécutable n'est pas signé numériquement : Windows SmartScreen peut afficher un avertissement au premier lancement. Pour installer TechnUSB sur un autre PC, copier le dossier extrait ou l'archive zip. Vous pouvez aussi compiler vous-même la version portable (voir ci-dessous) : elle est créée dans `dist\TechnUSB`.
 
 ### Réglages et données enregistrées
 
