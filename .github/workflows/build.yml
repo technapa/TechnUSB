@@ -1,0 +1,60 @@
+# Builds and tests TechnUSB from source on GitHub-hosted runners, then keeps the unsigned
+# portable package as a build artifact. The workflow only reads the repository.
+# Actions are pinned to full commit SHAs (supply-chain hardening); update them deliberately.
+name: Build and test
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build and test
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Read version
+        id: version
+        shell: pwsh
+        run: |
+          $version = @(([xml](Get-Content -Raw TechnUSB.csproj)).Project.PropertyGroup.Version | Where-Object { $_ })[0]
+          if ($version -notmatch '^\d+\.\d+\.\d+$') { throw "Unexpected project version: $version" }
+          "version=$version" >> $env:GITHUB_OUTPUT
+
+      - name: C# tests (no disk is formatted)
+        shell: pwsh
+        run: dotnet run --project Tests/TechnUSB.Tests.csproj -c Release
+
+      - name: Elevated-script guard tests (validation only)
+        shell: powershell
+        run: .\Tests\FormatGuard.Tests.ps1
+
+      - name: Build portable package
+        shell: powershell
+        run: .\build.ps1 -Portable
+
+      - name: Package checks
+        shell: powershell
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: .\Tests\Release.Tests.ps1 -DistPath dist\TechnUSB -Version $env:VERSION
+
+      - name: Upload portable package
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: TechnUSB-${{ steps.version.outputs.version }}-Windows-x64
+          path: dist/TechnUSB/
+          if-no-files-found: error
+          retention-days: 30

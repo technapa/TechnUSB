@@ -1,0 +1,56 @@
+# Checks the portable package (dist\TechnUSB) and the build pipeline before anything is published.
+param(
+    [string]$DistPath = (Join-Path (Split-Path $PSScriptRoot -Parent) 'dist\TechnUSB'),
+    [string]$Version = ''
+)
+$ErrorActionPreference = 'Stop'
+$root = Split-Path $PSScriptRoot -Parent
+$failures = @()
+$passed = 0
+function Check([bool]$ok, [string]$description) {
+    if ($ok) { Write-Output "PASS: $description"; $script:passed++ } else { $script:failures += "FAIL: $description" }
+}
+
+$exe = Join-Path $DistPath 'TechnUSB.exe'
+Check (Test-Path -LiteralPath $exe) 'package contains TechnUSB.exe'
+if (Test-Path -LiteralPath $exe) {
+    $info = (Get-Item -LiteralPath $exe).VersionInfo
+    # SignPath Foundation enforces product name and a stable product version (no "+commit" suffix).
+    Check ($info.ProductName -ceq 'TechnUSB') "product name is TechnUSB (found '$($info.ProductName)')"
+    Check ($info.ProductVersion -match '^\d+\.\d+\.\d+$') "product version is plain X.Y.Z (found '$($info.ProductVersion)')"
+    if ($Version) { Check ($info.ProductVersion -ceq $Version) "product version matches $Version" }
+}
+
+# S-01: elevated scripts are embedded in the exe, never shipped as files an attacker could rewrite.
+$scripts = @(Get-ChildItem -LiteralPath (Join-Path $DistPath 'Scripts') -File -Recurse -ErrorAction SilentlyContinue | ForEach-Object Name)
+Check (($scripts -join ',') -ceq 'Inventory.ps1') "Scripts folder only holds Inventory.ps1 (found: $($scripts -join ', '))"
+# S-04: native DLLs sit next to the exe instead of being extracted to the user-writable %TEMP%.
+Check (Test-Path -LiteralPath (Join-Path $DistPath 'wpfgfx_cor3.dll')) 'native .NET DLLs are shipped next to the exe'
+# Licence and documentation travel with the package.
+$license = Join-Path $DistPath 'LICENSE'
+Check ((Test-Path -LiteralPath $license) -and ((Get-Content -LiteralPath $license -TotalCount 1) -ceq 'MIT License')) 'package contains the MIT LICENSE'
+Check (Test-Path -LiteralPath (Join-Path $DistPath 'LISEZ-MOI.md')) 'package contains LISEZ-MOI.md'
+# No secret or signing key may ever be packaged.
+$secrets = @(Get-ChildItem -LiteralPath $DistPath -File -Recurse -Force | Where-Object { $_.Name -match '\.(pfx|p12|pem|key|snk|p8)$|^\.env' })
+Check ($secrets.Count -eq 0) "no key or secret file in the package (found: $($secrets.Name -join ', '))"
+
+# Build pipeline: read-only, no signing or publishing step, actions pinned to full commit SHAs.
+$workflow = Join-Path $root '.github\workflows\build.yml'
+Check (Test-Path -LiteralPath $workflow) 'build workflow exists'
+if (Test-Path -LiteralPath $workflow) {
+    $text = Get-Content -Raw -LiteralPath $workflow
+    $uses = @([regex]::Matches($text, '(?m)^\s*(?:-\s*)?uses:\s*(\S+)') | ForEach-Object { $_.Groups[1].Value })
+    $unpinned = @($uses | Where-Object { $_ -notmatch '@[0-9a-f]{40}$' })
+    Check ($uses.Count -gt 0 -and $unpinned.Count -eq 0) "every action is pinned to a commit SHA (unpinned: $($unpinned -join ', '))"
+    Check ($text -match '(?m)^permissions:\s*\r?\n\s+contents:\s*read\s*$') 'workflow default permission is contents: read'
+    Check ($text -notmatch ':\s*write\b') 'workflow never requests a write permission'
+    Check ($text -notmatch '(?i)signpath|secrets\.') 'workflow has no signing step and uses no secret'
+    Check ($text -match 'Tests/TechnUSB.Tests.csproj' -and $text -match 'FormatGuard.Tests.ps1' -and $text -match 'Release.Tests.ps1') 'workflow runs all test suites before upload'
+}
+Check (-not (Test-Path -LiteralPath (Join-Path $root '.signpath'))) 'no SignPath configuration left in the repository'
+$readme = Get-Content -Raw -Encoding UTF8 -LiteralPath (Join-Path $root 'README.md')
+Check ($readme -match '\[MIT License\]\(LICENSE\)' -and $readme -match '\[licence MIT\]\(LICENSE\)') 'README links the MIT licence (EN and FR)'
+Check ($readme -notmatch 'SignPath') 'README makes no code signing promise'
+
+if ($failures.Count -gt 0) { $failures | ForEach-Object { Write-Output $_ }; throw "$($failures.Count) release check(s) failed." }
+Write-Output "$passed release checks passed."

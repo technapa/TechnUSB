@@ -8,6 +8,11 @@
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <AssemblyName>TechnUSB</AssemblyName>
     <Version>1.1.0</Version>
+    <!-- Fixed PE metadata: product name, publisher and a plain X.Y.Z product version (no commit suffix). -->
+    <Product>TechnUSB</Product>
+    <Company>TechNapa</Company>
+    <Copyright>Copyright (c) 2026 TechNapa. MIT License.</Copyright>
+    <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
     <ApplicationIcon>Assets\TechnUSB-Windows.ico</ApplicationIcon>
   </PropertyGroup>
   <ItemGroup><Resource Include="Assets\TechnUSB-Windows.ico" /></ItemGroup>

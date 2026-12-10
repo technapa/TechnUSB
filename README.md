@@ -100,6 +100,7 @@ Contrast colors are set in **Settings** (gear icon) as `#RRGGBB`; an empty field
 - `Tests\TechnUSB.Tests.csproj` – USB descriptor decoding, Windows drive detection and temporary-file I/O (throughput, latency, cancellation, cleanup).
 - `Tests\FormatGuard.Tests.ps1` – formatting guards of `Scripts\Format.ps1` in validation-only mode (nothing is written).
 - `--smoke-test` – starts the real UI, selects an internal volume without running any operation, then writes two screenshots and a JSON summary to `%TEMP%\TechnUSB-smoke-test`.
+- `Tests\Release.Tests.ps1` – after `.\build.ps1 -Portable`: package content (no elevated script shipped as a file, licence, product name and version) and build pipeline rules (actions pinned to a commit, read-only, no signing step or secret).
 
 ### Project structure
 
@@ -116,6 +117,7 @@ Contrast colors are set in **Settings** (gear icon) as `#RRGGBB`; an empty field
 | `Scripts\Inventory.ps1`, `Scripts\Format.ps1` | PowerShell inventory and elevated formatting. |
 | `Assets\` | Application icon and its generator (`make_icon.py`, Python + Pillow). |
 | `Tests\` | C# and PowerShell tests. |
+| `.github\workflows\build.yml` | Build and tests on GitHub Actions; keeps the unsigned portable package as a build artifact. |
 
 ### Limitations
 
@@ -129,6 +131,10 @@ Contrast colors are set in **Settings** (gear icon) as `#RRGGBB`; an empty field
 ### Validation status
 
 Verified on the development machine: build, internal-disk detection and UI, unbuffered I/O, cancellation and cleanup. **No disk has been formatted.** USB speed detection and formatting still have to be validated on a test USB drive, as none was connected during development. The executable is not digitally signed.
+
+### License
+
+TechnUSB is released under the [MIT License](LICENSE).
 
 ### Technical references
 
@@ -213,6 +219,7 @@ Les couleurs de contraste se règlent dans les **Paramètres** (icône d'engrena
 - `Tests\TechnUSB.Tests.csproj` – décodage des descripteurs USB, détection Windows des disques et E/S sur fichier temporaire (débit, latence, annulation, nettoyage).
 - `Tests\FormatGuard.Tests.ps1` – protections de `Scripts\Format.ps1` en mode validation seule (rien n'est écrit).
 - `--smoke-test` – démarre la vraie interface, sélectionne un volume interne sans lancer d'opération, puis écrit deux captures et un résumé JSON dans `%TEMP%\TechnUSB-smoke-test`.
+- `Tests\Release.Tests.ps1` – après `.\build.ps1 -Portable` : contenu du paquet (aucun script élevé livré en fichier, licence, nom et version du produit) et règles de la compilation automatique (actions épinglées sur un commit, lecture seule, ni signature ni secret).
 
 ### Structure du projet
 
@@ -229,6 +236,7 @@ Les couleurs de contraste se règlent dans les **Paramètres** (icône d'engrena
 | `Scripts\Inventory.ps1`, `Scripts\Format.ps1` | Inventaire PowerShell et formatage élevé. |
 | `Assets\` | Icône de l'application et son générateur (`make_icon.py`, Python + Pillow). |
 | `Tests\` | Tests C# et PowerShell. |
+| `.github\workflows\build.yml` | Compilation et tests sur GitHub Actions ; conserve la version portable non signée comme artefact. |
 
 ### Limites
 
@@ -242,6 +250,10 @@ Les couleurs de contraste se règlent dans les **Paramètres** (icône d'engrena
 ### État de la validation
 
 Vérifié sur la machine de développement : compilation, détection du disque interne et interface, E/S sans cache, annulation et nettoyage. **Aucun disque n'a été formaté.** La détection de vitesse USB et le formatage restent à valider sur un support USB de test, aucun n'ayant été branché pendant le développement. L'exécutable n'est pas signé numériquement.
+
+### Licence
+
+TechnUSB est distribué sous [licence MIT](LICENSE).
 
 ### Références techniques
 
