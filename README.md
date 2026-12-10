@@ -132,6 +132,10 @@ Contrast colors are set in **Settings** (gear icon) as `#RRGGBB`; an empty field
 
 Verified on the development machine: build, internal-disk detection and UI, unbuffered I/O, cancellation and cleanup. **No disk has been formatted.** USB speed detection and formatting still have to be validated on a test USB drive, as none was connected during development. The executable is not digitally signed.
 
+### Security
+
+To report a vulnerability privately, see the [security policy](SECURITY.md). Please do not open a public issue.
+
 ### License
 
 TechnUSB is released under the [MIT License](LICENSE).
@@ -250,6 +254,10 @@ Les couleurs de contraste se règlent dans les **Paramètres** (icône d'engrena
 ### État de la validation
 
 Vérifié sur la machine de développement : compilation, détection du disque interne et interface, E/S sans cache, annulation et nettoyage. **Aucun disque n'a été formaté.** La détection de vitesse USB et le formatage restent à valider sur un support USB de test, aucun n'ayant été branché pendant le développement. L'exécutable n'est pas signé numériquement.
+
+### Sécurité
+
+Pour signaler une faille en privé, voir la [politique de sécurité](SECURITY.md). Merci de ne pas ouvrir de ticket public.
 
 ### Licence
 

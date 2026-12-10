@@ -1,4 +1,4 @@
-# Checks the portable package (dist\TechnUSB) and the build pipeline before anything is published.
+﻿# Checks the portable package (dist\TechnUSB) and the build pipeline before anything is published.
 param(
     [string]$DistPath = (Join-Path (Split-Path $PSScriptRoot -Parent) 'dist\TechnUSB'),
     [string]$Version = ''
@@ -55,6 +55,16 @@ Check (-not (Test-Path -LiteralPath (Join-Path $root '.signpath'))) 'no SignPath
 $readme = Get-Content -Raw -Encoding UTF8 -LiteralPath (Join-Path $root 'README.md')
 Check ($readme -match '\[MIT License\]\(LICENSE\)' -and $readme -match '\[licence MIT\]\(LICENSE\)') 'README links the MIT licence (EN and FR)'
 Check ($readme -notmatch 'SignPath') 'README makes no code signing promise'
+# S-13: a security policy tells reporters how to disclose privately, in both languages.
+$policyPath = Join-Path $root 'SECURITY.md'
+Check (Test-Path -LiteralPath $policyPath) 'SECURITY.md exists'
+if (Test-Path -LiteralPath $policyPath) {
+    $policy = Get-Content -Raw -Encoding UTF8 -LiteralPath $policyPath
+    Check ($policy -match [regex]::Escape('https://github.com/technapa/TechnUSB/security/advisories/new')) 'SECURITY.md points to GitHub private vulnerability reporting'
+    Check ($policy -match '(?m)^## English' -and $policy -match '(?m)^## Français') 'SECURITY.md is written in English and French'
+    Check ($policy -notmatch '[\w.+-]+@[\w-]+\.[\w.]+') 'SECURITY.md publishes no e-mail address'
+}
+Check ($readme -match '\[security policy\]\(SECURITY\.md\)' -and $readme -match '\[politique de sécurité\]\(SECURITY\.md\)') 'README links the security policy (EN and FR)'
 
 if ($failures.Count -gt 0) { $failures | ForEach-Object { Write-Output $_ }; throw "$($failures.Count) release check(s) failed." }
 Write-Output "$passed release checks passed."
