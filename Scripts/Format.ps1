@@ -2,6 +2,10 @@
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
 try {
+    # Elevated: use only Windows' own modules, never commands auto-loaded from user-writable module folders.
+    $PSModuleAutoLoadingPreference = 'None'
+    $env:PSModulePath = "$PSHOME\Modules"
+    foreach ($m in @('Microsoft.PowerShell.Management', 'Microsoft.PowerShell.Utility', 'CimCmdlets', 'Storage')) { Import-Module -Name "$PSHOME\Modules\$m\$m.psd1" -ErrorAction Stop }
     $r = [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String($Request)) | ConvertFrom-Json
     if ($r.FileSystem -cnotin @('FAT32','exFAT','NTFS')) { throw 'Format non pris en charge.' }
     $max = 32
@@ -12,7 +16,8 @@ try {
     $d = Get-Disk -Number ([int]$r.DiskNumber)
     if ($d.UniqueId -cne $r.DiskId -or $d.Size -ne [long]$r.DiskSize -or ([string]$d.SerialNumber).Trim() -cne $r.Serial) { throw 'Le disque a changé. Formatage refusé.' }
     if ($d.IsBoot -or $d.IsSystem -or $d.IsReadOnly -or $d.IsOffline -or $d.BusType -notin @('USB','SD','MMC','1394')) { throw 'Disque interne ou protégé. Formatage refusé.' }
-    $partitions = @(Get-Partition -DiskNumber $d.Number -ErrorAction SilentlyContinue)
+    # Only a disk that reports no partition may skip the listing; any listing error refuses the format (fail closed).
+    if ($d.NumberOfPartitions -eq 0) { $partitions = @() } else { $partitions = @(Get-Partition -DiskNumber $d.Number -ErrorAction Stop) }
     if (@($partitions | Where-Object { $_.IsBoot -or $_.IsSystem }).Count -gt 0) { throw 'Partition système détectée.' }
     # Refuse pagefile/crash-dump volumes as well, even on external non-boot disks.
     $pages = @(Get-CimInstance Win32_PageFileUsage -ErrorAction Stop)

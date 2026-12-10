@@ -86,7 +86,7 @@ Contrast colors are set in **Settings** (gear icon) as `#RRGGBB`; an empty field
 
 ```powershell
 .\build.ps1             # Release build -> bin\Release\net10.0-windows\TechnUSB.exe
-.\build.ps1 -Portable   # self-contained single-file build -> dist\TechnUSB\TechnUSB.exe
+.\build.ps1 -Portable   # self-contained build -> dist\TechnUSB\TechnUSB.exe (native .NET DLLs stay next to the exe)
 ```
 
 ### Tests
@@ -99,7 +99,7 @@ Contrast colors are set in **Settings** (gear icon) as `#RRGGBB`; an empty field
 
 - `Tests\TechnUSB.Tests.csproj` – USB descriptor decoding, Windows drive detection and temporary-file I/O (throughput, latency, cancellation, cleanup).
 - `Tests\FormatGuard.Tests.ps1` – formatting guards of `Scripts\Format.ps1` in validation-only mode (nothing is written).
-- `--smoke-test` – starts the real UI, selects an internal volume without running any operation, then writes two screenshots and a JSON summary next to the executable.
+- `--smoke-test` – starts the real UI, selects an internal volume without running any operation, then writes two screenshots and a JSON summary to `%TEMP%\TechnUSB-smoke-test`.
 
 ### Project structure
 
@@ -123,7 +123,7 @@ Contrast colors are set in **Settings** (gear icon) as `#RRGGBB`; an empty field
 - Only local volumes with a drive letter and a physical disk are listed. A disk without partition or letter must first be prepared in Disk Management.
 - USB information is never guessed from the product name. Some drivers refuse hub queries: the app then shows "Non disponible" (not available). SuperSpeedPlus is shown as "10 Gbit/s or more" without inventing a 10 / 20 Gbit/s distinction.
 - Low throughput may come from the drive itself and does not prove a cable problem. Tests measure performance, not full real capacity nor SMART health.
-- CHKDSK may need administrator rights: if its report says so, restart TechnUSB with "Run as administrator". TechnUSB never adds a CHKDSK repair option and never schedules a repair at reboot. A refused CHKDSK check is never reported as "healthy".
+- CHKDSK needs administrator rights: the diagnostic asks for them (UAC prompt) for the CHKDSK step only. If you decline, the diagnostic continues without CHKDSK and says so. Do not run the whole of TechnUSB as administrator: it is never needed, and a notice appears in the status bar if you do. TechnUSB never adds a CHKDSK repair option and never schedules a repair at reboot. A refused CHKDSK check is never reported as "healthy".
 - Temporary test files are opened exclusively and deleted by Windows when their handle closes, including after cancellation.
 
 ### Validation status
@@ -199,7 +199,7 @@ Les couleurs de contraste se règlent dans les **Paramètres** (icône d'engrena
 
 ```powershell
 .\build.ps1             # compilation Release -> bin\Release\net10.0-windows\TechnUSB.exe
-.\build.ps1 -Portable   # fichier unique autonome -> dist\TechnUSB\TechnUSB.exe
+.\build.ps1 -Portable   # version autonome -> dist\TechnUSB\TechnUSB.exe (les DLL natives .NET restent à côté de l'exe)
 ```
 
 ### Tests
@@ -212,7 +212,7 @@ Les couleurs de contraste se règlent dans les **Paramètres** (icône d'engrena
 
 - `Tests\TechnUSB.Tests.csproj` – décodage des descripteurs USB, détection Windows des disques et E/S sur fichier temporaire (débit, latence, annulation, nettoyage).
 - `Tests\FormatGuard.Tests.ps1` – protections de `Scripts\Format.ps1` en mode validation seule (rien n'est écrit).
-- `--smoke-test` – démarre la vraie interface, sélectionne un volume interne sans lancer d'opération, puis écrit deux captures et un résumé JSON à côté de l'exécutable.
+- `--smoke-test` – démarre la vraie interface, sélectionne un volume interne sans lancer d'opération, puis écrit deux captures et un résumé JSON dans `%TEMP%\TechnUSB-smoke-test`.
 
 ### Structure du projet
 
@@ -236,7 +236,7 @@ Les couleurs de contraste se règlent dans les **Paramètres** (icône d'engrena
 - Seuls les volumes locaux dotés d'une lettre et associés à un disque physique sont listés. Un disque sans partition ou sans lettre doit d'abord être préparé dans Gestion des disques.
 - Les informations USB ne sont jamais déduites du nom commercial. Certains pilotes refusent les requêtes de hub : l'application affiche alors « Non disponible ». SuperSpeedPlus est affiché « 10 Gbit/s ou plus », sans inventer de distinction 10 / 20 Gbit/s.
 - Un débit faible peut provenir du support lui-même et ne prouve pas un défaut de câble. Les tests mesurent les performances, pas la capacité réelle complète ni la santé SMART.
-- CHKDSK peut demander des droits administrateur : si son rapport le signale, relancer TechnUSB avec « Exécuter en tant qu'administrateur ». TechnUSB n'ajoute aucune option de réparation CHKDSK et ne programme aucune réparation au redémarrage. Une vérification CHKDSK refusée ne devient jamais un résultat « sain ».
+- CHKDSK a besoin des droits administrateur : le diagnostic les demande (fenêtre UAC) pour la seule étape CHKDSK. Si vous refusez, le diagnostic continue sans CHKDSK et l'indique. Ne lancez pas TechnUSB entier en administrateur : ce n'est jamais nécessaire, et un avertissement s'affiche dans la barre d'état si vous le faites. TechnUSB n'ajoute aucune option de réparation CHKDSK et ne programme aucune réparation au redémarrage. Une vérification CHKDSK refusée ne devient jamais un résultat « sain ».
 - Les fichiers temporaires de test sont ouverts en exclusif et supprimés par Windows à la fermeture de leur handle, y compris après annulation.
 
 ### État de la validation

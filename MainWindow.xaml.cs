@@ -27,6 +27,8 @@ public partial class MainWindow : Window
         var s = App.Settings;
         WindowPlacement.Restore(this, s.WindowLeft, s.WindowTop, s.WindowWidth, s.WindowHeight, s.WindowMaximized);
         UpdateThemeButton();
+        // The whole application never needs administrator rights: only formatting and CHKDSK ask for them.
+        if (StorageService.IsAdministrator()) AdminNotice.Visibility = Visibility.Visible;
         FooterText.Text = $"TechnUSB {typeof(MainWindow).Assembly.GetName().Version?.ToString(3)} · Windows · Édition native";
         try { if (File.Exists(settingsPath)) hidden = JsonSerializer.Deserialize<HashSet<string>>(File.ReadAllText(settingsPath)) ?? []; } catch (Exception ex) when (ex is IOException or JsonException or UnauthorizedAccessException) { SetStatus("Préférences indisponibles.", StatusKind.Error); }
         Loaded += async (_, _) =>
@@ -36,6 +38,9 @@ public partial class MainWindow : Window
             timer.Start();
             if (Environment.GetCommandLineArgs().Contains("--smoke-test"))
             {
+                // Screenshots show serial numbers: keep them in the user's temporary folder, not next to the exe.
+                string smokeDir = Path.Combine(Path.GetTempPath(), "TechnUSB-smoke-test");
+                Directory.CreateDirectory(smokeDir);
                 InternalFilter.IsChecked = true;
                 ApplyFilter();
                 if (DriveList.Items.Count > 0) DriveList.SelectedIndex = 0;
@@ -44,15 +49,15 @@ public partial class MainWindow : Window
                 var bitmap = new RenderTargetBitmap((int)ActualWidth, (int)ActualHeight, 96, 96, PixelFormats.Pbgra32);
                 bitmap.Render(this);
                 var encoder = new PngBitmapEncoder(); encoder.Frames.Add(BitmapFrame.Create(bitmap));
-                using (var output = File.Create(Path.Combine(AppContext.BaseDirectory, "smoke-test.png"))) encoder.Save(output);
+                using (var output = File.Create(Path.Combine(smokeDir, "smoke-test.png"))) encoder.Save(output);
                 Details.ScrollToEnd();
                 await Dispatcher.InvokeAsync(() => { }, DispatcherPriority.ApplicationIdle);
                 UpdateLayout();
                 var bottom = new RenderTargetBitmap((int)ActualWidth, (int)ActualHeight, 96, 96, PixelFormats.Pbgra32);
                 bottom.Render(this);
                 var bottomEncoder = new PngBitmapEncoder(); bottomEncoder.Frames.Add(BitmapFrame.Create(bottom));
-                using (var output = File.Create(Path.Combine(AppContext.BaseDirectory, "smoke-test-bottom.png"))) bottomEncoder.Save(output);
-                File.WriteAllText(Path.Combine(AppContext.BaseDirectory, "smoke-test.json"), JsonSerializer.Serialize(new { Volumes = disks.Count, Selected = selected?.Title, DetailsVisible = Details.Visibility.ToString(), FormatEnabled = FormatButton.IsEnabled }));
+                using (var output = File.Create(Path.Combine(smokeDir, "smoke-test-bottom.png"))) bottomEncoder.Save(output);
+                File.WriteAllText(Path.Combine(smokeDir, "smoke-test.json"), JsonSerializer.Serialize(new { Volumes = disks.Count, Selected = selected?.Title, DetailsVisible = Details.Visibility.ToString(), FormatEnabled = FormatButton.IsEnabled }));
                 Close();
             }
         };
@@ -156,7 +161,9 @@ public partial class MainWindow : Window
             Append($"Diagnostic — {drive.Title}\n{DateTime.Now:g}");
             progress.Report(new("Vérification du système de fichiers (lecture seule)…", 0));
             var check = await StorageService.CheckAsync(drive, token);
-            Append(check.Code == 0 ? "CHKDSK : aucune erreur signalée." : "CHKDSK n’a pas confirmé un état sain. Consultez le détail (des droits administrateur peuvent être nécessaires). Code : " + check.Code);
+            Append(check.Code == 0 ? "CHKDSK : aucune erreur signalée."
+                : check.Code == StorageService.CheckRefused ? "CHKDSK non effectué : l’autorisation administrateur a été refusée. Le reste du diagnostic continue."
+                : "CHKDSK n’a pas confirmé un état sain. Consultez le détail. Code : " + check.Code);
             Append(check.Output);
             await StorageService.RevalidateAsync(drive, token);
             var latency = await Task.Run(() => BenchmarkService.Latency(drive.Root, progress, token), token);
@@ -227,13 +234,24 @@ public partial class MainWindow : Window
     async void Refresh_Click(object sender, RoutedEventArgs e) => await RefreshAsync();
     void Filter_Click(object sender, RoutedEventArgs e) => ApplyFilter();
     void Search_Changed(object sender, TextChangedEventArgs e) => ApplyFilter();
-    void Open_Click(object sender, RoutedEventArgs e) { if (selected != null) Process.Start(new ProcessStartInfo("explorer.exe", selected.Root) { UseShellExecute = true }); }
+    void Open_Click(object sender, RoutedEventArgs e)
+    {
+        if (selected == null) return;
+        // Full path: never an explorer.exe found in the application folder or the search path.
+        var start = new ProcessStartInfo(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows), "explorer.exe")) { UseShellExecute = false };
+        start.ArgumentList.Add(selected.Root);
+        Process.Start(start)?.Dispose();
+    }
     void Hide_Click(object sender, RoutedEventArgs e)
     {
         if (selected == null) return;
         if (!hidden.Add(selected.Identity)) hidden.Remove(selected.Identity);
-        Directory.CreateDirectory(Path.GetDirectoryName(settingsPath)!);
-        File.WriteAllText(settingsPath, JsonSerializer.Serialize(hidden));
+        try
+        {
+            Directory.CreateDirectory(Path.GetDirectoryName(settingsPath)!);
+            File.WriteAllText(settingsPath, JsonSerializer.Serialize(hidden));
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { SetStatus("Préférences non enregistrées : " + ex.Message, StatusKind.Error); }
         ApplyFilter();
     }
     void CopyInfo_Click(object sender, RoutedEventArgs e) { if (selected != null) Clipboard.SetText(selected.Information); }

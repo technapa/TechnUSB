@@ -11,6 +11,8 @@
     <ApplicationIcon>Assets\TechnUSB-Windows.ico</ApplicationIcon>
   </PropertyGroup>
   <ItemGroup><Resource Include="Assets\TechnUSB-Windows.ico" /></ItemGroup>
-  <ItemGroup><None Update="Scripts\*.ps1" CopyToOutputDirectory="PreserveNewest" /></ItemGroup>
+  <ItemGroup><None Update="Scripts\Inventory.ps1" CopyToOutputDirectory="PreserveNewest" /></ItemGroup>
+  <!-- The elevated scripts are embedded: it is never read from the (possibly writable) application folder. -->
+  <ItemGroup><EmbeddedResource Include="Scripts\Format.ps1" LogicalName="TechnUSB.Format.ps1" /><EmbeddedResource Include="Scripts\Check.ps1" LogicalName="TechnUSB.Check.ps1" /></ItemGroup>
   <ItemGroup><Compile Remove="Tests\**\*.cs" /></ItemGroup>
 </Project>

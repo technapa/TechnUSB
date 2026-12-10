@@ -6,7 +6,8 @@ if (!(Test-Path -LiteralPath $dotnet)) { throw 'Installez le SDK .NET 10 pour co
 Push-Location $PSScriptRoot
 try {
     if ($Portable) {
-        & $dotnet publish TechnUSB.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -o dist\TechnUSB
+        # Native DLLs stay next to the exe: nothing is extracted to (and loaded from) the user-writable %TEMP% folder.
+        & $dotnet publish TechnUSB.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=false -o dist\TechnUSB
     } else {
         & $dotnet build TechnUSB.csproj -c Release
     }

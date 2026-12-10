@@ -9,12 +9,20 @@ namespace TechnUSB;
 public static class BenchmarkService
 {
     const int Chunk = 4 * 1024 * 1024;
+    const long GiB = 1024L * 1024 * 1024;
+    // Space left free during a test: 1 GiB, or 10 % of the volume on volumes under 10 GiB,
+    // so a test never fills the system disk or a small stick to the last byte.
+    public static long SafetyMargin(long volumeSize) => Math.Min(GiB, volumeSize / 10);
+    static void RequireSpace(DriveInfo info, long needed, string message)
+    {
+        if (info.AvailableFreeSpace < needed + SafetyMargin(info.TotalSize)) throw new IOException(message);
+    }
     public static SpeedResult Speed(string root, int mib, IProgress<TestProgress> progress, CancellationToken token)
     {
         if (mib <= 0 || mib > 4096) throw new ArgumentOutOfRangeException(nameof(mib));
         var info = new DriveInfo(Path.GetPathRoot(root)!);
         long total = mib * 1024L * 1024;
-        if (info.AvailableFreeSpace < total + 50_000_000) throw new IOException("Espace disponible insuffisant pour ce test.");
+        RequireSpace(info, total, $"Espace disponible insuffisant pour ce test : il faut {mib} Mio plus une marge de {SafetyMargin(info.TotalSize) / (1024 * 1024)} Mio laissée libre.");
         if (info.DriveFormat == "FAT32" && total >= uint.MaxValue) throw new IOException("FAT32 limite les fichiers à moins de 4 Gio. Choisissez 1 Gio ou 256 Mio.");
         using var file = new DirectFile(root);
         double Phase(bool writing)
@@ -45,7 +53,8 @@ public static class BenchmarkService
     }
     public static LatencyResult Latency(string root, IProgress<TestProgress> progress, CancellationToken token)
     {
-        if (new DriveInfo(Path.GetPathRoot(root)!).AvailableFreeSpace < 120_000_000) throw new IOException("Espace disponible insuffisant pour le test de latence.");
+        var info = new DriveInfo(Path.GetPathRoot(root)!);
+        RequireSpace(info, 16L * Chunk, $"Espace disponible insuffisant pour le test de latence : il faut 64 Mio plus une marge de {SafetyMargin(info.TotalSize) / (1024 * 1024)} Mio laissée libre.");
         using var file = new DirectFile(root);
         progress.Report(new("Préparation du test de latence…", 0));
         for (int i = 0; i < 16; i++) { token.ThrowIfCancellationRequested(); file.Transfer(Chunk, true); }
@@ -97,7 +106,14 @@ public static class BenchmarkService
             if (transferred != count) throw new IOException("Transfert incomplet : le disque a peut-être été débranché.");
         }
         public void Flush() { if (!FlushFileBuffers(handle)) throw Error(); }
-        public void Dispose() { handle.Dispose(); VirtualFree(allocation, 0, 0x8000); }
+        bool disposed;
+        public void Dispose()
+        {
+            if (disposed) return; // never release the same memory twice
+            disposed = true;
+            handle.Dispose();
+            VirtualFree(allocation, 0, 0x8000);
+        }
     }
     static Win32Exception Error() => new(Marshal.GetLastWin32Error());
     [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)] static extern SafeFileHandle CreateFile(string name, uint access, uint share, IntPtr security, uint creation, uint flags, IntPtr template);

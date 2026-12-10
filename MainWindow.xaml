@@ -84,6 +84,9 @@
                     <ProgressBar x:Name="Progress" Width="120" Margin="12,0,0,0" VerticalAlignment="Center" Visibility="Collapsed" />
                 </StackPanel>
                 <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
+                    <TextBlock x:Name="AdminNotice" Visibility="Collapsed" FontSize="11" Foreground="{DynamicResource DangerBrush}" VerticalAlignment="Center" Margin="0,0,12,0"
+                               Text="Lancé en administrateur : inutile et déconseillé"
+                               ToolTip="TechnUSB demande lui-même l’autorisation pour le formatage et CHKDSK. Fermez-le et relancez-le normalement." />
                     <Button x:Name="CancelButton" Style="{StaticResource TnBannerButton}" Visibility="Collapsed" Click="Cancel_Click" ToolTip="Interrompre le test en cours (fichiers temporaires supprimés)">
                         <StackPanel Orientation="Horizontal">
                             <Path Data="{StaticResource IcoX}" Style="{StaticResource TnButtonIcon}" Width="12" Height="12" Margin="0,0,6,0" />
