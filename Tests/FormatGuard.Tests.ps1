@@ -73,3 +73,5 @@ exit $LASTEXITCODE
 } finally { Remove-Item -LiteralPath $hijackRoot -Recurse -Force }
 if ($failures.Count -gt 0) { $failures | ForEach-Object { Write-Output $_ }; throw "$($failures.Count) script check(s) failed." }
 Write-Output "$($cases.Count) script checks passed. Storage commands mocked or unreachable; validation only."
+# Explicit success code: callers such as GitHub Actions otherwise reuse the last child process exit code.
+exit 0

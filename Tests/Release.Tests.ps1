@@ -47,6 +47,10 @@ if (Test-Path -LiteralPath $workflow) {
     Check ($text -notmatch '(?i)signpath|secrets\.') 'workflow has no signing step and uses no secret'
     Check ($text -match 'Tests/TechnUSB.Tests.csproj' -and $text -match 'FormatGuard.Tests.ps1' -and $text -match 'Release.Tests.ps1') 'workflow runs all test suites before upload'
 }
+foreach ($suite in 'FormatGuard.Tests.ps1', 'Release.Tests.ps1') {
+    $last = @(Get-Content -LiteralPath (Join-Path $PSScriptRoot $suite) | Where-Object { $_.Trim() })[-1]
+    Check ($last.Trim() -ceq 'exit 0') "$suite ends with an explicit exit 0 (found '$last')"
+}
 Check (-not (Test-Path -LiteralPath (Join-Path $root '.signpath'))) 'no SignPath configuration left in the repository'
 $readme = Get-Content -Raw -Encoding UTF8 -LiteralPath (Join-Path $root 'README.md')
 Check ($readme -match '\[MIT License\]\(LICENSE\)' -and $readme -match '\[licence MIT\]\(LICENSE\)') 'README links the MIT licence (EN and FR)'
@@ -54,3 +58,5 @@ Check ($readme -notmatch 'SignPath') 'README makes no code signing promise'
 
 if ($failures.Count -gt 0) { $failures | ForEach-Object { Write-Output $_ }; throw "$($failures.Count) release check(s) failed." }
 Write-Output "$passed release checks passed."
+# Explicit success code: callers such as GitHub Actions otherwise reuse the last child process exit code.
+exit 0
