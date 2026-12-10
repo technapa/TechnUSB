@@ -130,7 +130,7 @@ Contrast colors are set in **Settings** (gear icon) as `#RRGGBB`; an empty field
 
 ### Validation status
 
-Verified on the development machine: build, internal-disk detection and UI, unbuffered I/O, cancellation and cleanup. Verified by hand on a real USB drive: formatting in FAT32, exFAT and NTFS, the CHKDSK diagnostic (Windows confirmation accepted and refused) and the **Ouvrir dans l’Explorateur** (open in Explorer) button. Still to check by hand: the « Demande expirée » (request expired) message when the Windows confirmation is answered after more than 2 minutes. The executable is not digitally signed.
+Verified on the development machine: build, internal-disk detection and UI, unbuffered I/O, cancellation and cleanup. Verified by hand on a real USB drive: formatting in FAT32, exFAT and NTFS, the CHKDSK diagnostic (Windows confirmation accepted and refused), the **Ouvrir dans l’Explorateur** (open in Explorer) button, and the « Demande expirée » (request expired) refusal when the Windows confirmation is accepted after more than 2 minutes (nothing is formatted). The executable is not digitally signed.
 
 ### Security
 
@@ -253,7 +253,7 @@ Les couleurs de contraste se règlent dans les **Paramètres** (icône d'engrena
 
 ### État de la validation
 
-Vérifié sur la machine de développement : compilation, détection du disque interne et interface, E/S sans cache, annulation et nettoyage. Vérifié à la main sur une vraie clé USB : formatage en FAT32, exFAT et NTFS, diagnostic CHKDSK (confirmation Windows acceptée puis refusée) et bouton **Ouvrir dans l’Explorateur**. Reste à vérifier à la main : le message « Demande expirée » quand la confirmation Windows arrive après plus de 2 minutes. L'exécutable n'est pas signé numériquement.
+Vérifié sur la machine de développement : compilation, détection du disque interne et interface, E/S sans cache, annulation et nettoyage. Vérifié à la main sur une vraie clé USB : formatage en FAT32, exFAT et NTFS, diagnostic CHKDSK (confirmation Windows acceptée puis refusée), bouton **Ouvrir dans l’Explorateur**, et refus « Demande expirée » quand la confirmation Windows est acceptée après plus de 2 minutes (rien n'est formaté). L'exécutable n'est pas signé numériquement.
 
 ### Sécurité
 

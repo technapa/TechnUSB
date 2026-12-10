@@ -67,7 +67,7 @@ if (Test-Path -LiteralPath $policyPath) {
 # Validation status must reflect the real USB tests (FAT32, exFAT, NTFS) instead of the old "nothing formatted" claim.
 Check ($readme -notmatch 'No disk has been formatted' -and $readme -notmatch 'Aucun disque n.a été formaté') 'README no longer claims that no disk was ever formatted'
 Check ($readme -match 'FAT32, exFAT and NTFS' -and $readme -match 'FAT32, exFAT et NTFS') 'README states the formats validated on a real USB drive (EN and FR)'
-Check ($readme -match [regex]::Escape('Demande expirée')) 'README lists the request-expired check still to do by hand'
+Check ($readme -match [regex]::Escape('Demande expirée') -and $readme -notmatch 'Still to check by hand' -and $readme -notmatch 'Reste à vérifier à la main') 'README records the request-expired check as verified (S-05)'
 Check ($readme -match '\[security policy\]\(SECURITY\.md\)' -and $readme -match '\[politique de sécurité\]\(SECURITY\.md\)') 'README links the security policy (EN and FR)'
 
 if ($failures.Count -gt 0) { $failures | ForEach-Object { Write-Output $_ }; throw "$($failures.Count) release check(s) failed." }
