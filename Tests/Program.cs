@@ -8,7 +8,7 @@ void Reject(Action action, string description)
     try { action(); } catch (Exception e) when (e is ArgumentException or InvalidOperationException or OperationCanceledException) { rejected = true; }
     Check(rejected, description);
 }
-DiskVolume External() => new() { External = true, Bus = "USB", DiskNumber = 7, DiskId = "test-only", DiskSize = 16L * 1024 * 1024 * 1024 };
+DiskVolume External() => new() { External = true, Bus = "USB", DiskNumber = 7, DiskId = "test-only", DiskSize = 16L * 1024 * 1024 * 1024, VolumeId = @"\?\Volume{00000000-0000-0000-0000-000000000001}\", Serial = "TEST" };
 Reject(() => StorageService.ValidateFormat(new DiskVolume(), "exFAT", "TEST"), "internal/unknown disk refused");
 var boot = External(); boot.Protected = true;
 Reject(() => StorageService.ValidateFormat(boot, "NTFS", "TEST"), "external boot disk refused");
@@ -16,6 +16,10 @@ var ro = External(); ro.ReadOnly = true;
 Reject(() => StorageService.ValidateFormat(ro, "exFAT", "TEST"), "read-only disk refused");
 var noId = External(); noId.DiskId = "";
 Reject(() => StorageService.ValidateFormat(noId, "exFAT", "TEST"), "missing identity refused");
+var noVolume = External(); noVolume.VolumeId = "";
+Reject(() => StorageService.ValidateFormat(noVolume, "exFAT", "TEST"), "missing volume identity refused");
+var anonymous = External(); anonymous.Serial = ""; anonymous.PnpId = "";
+Reject(() => StorageService.ValidateFormat(anonymous, "exFAT", "TEST"), "disk without serial nor hardware path refused");
 Reject(() => StorageService.ValidateFormat(External(), "APFS", "TEST"), "unsupported filesystem refused");
 Reject(() => StorageService.ValidateFormat(External(), "FAT32", "TOO-LONG-NAME"), "FAT32 label limit enforced");
 Reject(() => StorageService.ValidateFormat(External(), "exFAT", "bad/name"), "invalid label refused");
@@ -38,7 +42,7 @@ Reject(() => StorageService.CheckArguments("C", "..\\..\\x", testSid, true), "el
 Reject(() => StorageService.CheckArguments("C", testId, "S-1-5-21' ; calc ; '", true), "elevated CHKDSK refuses a forged account");
 var checkValidation = await StorageService.RunAsync(StorageService.PowerShell, StorageService.CheckArguments("C", testId, testSid, validateOnly: true), CancellationToken.None);
 Check(checkValidation.Code == 0 && checkValidation.Output.Contains("Validation OK"), "embedded elevated CHKDSK script receives its parameters (validation only)");
-string Request(int diskNumber, string name) => Convert.ToBase64String(System.Text.Encoding.UTF8.GetBytes(System.Text.Json.JsonSerializer.Serialize(new { DiskNumber = diskNumber, DiskId = "test-only", Serial = "TEST", DiskSize = 16L << 30, FileSystem = "exFAT", Name = name })));
+string Request(int diskNumber, string name) => Convert.ToBase64String(System.Text.Encoding.UTF8.GetBytes(System.Text.Json.JsonSerializer.Serialize(new { DiskNumber = diskNumber, DiskId = "test-only", Serial = "TEST", DiskSize = 16L << 30, VolumeId = @"\\?\Volume{00000000-0000-0000-0000-000000000001}\", PnpId = @"USBSTOR\TEST", Created = DateTimeOffset.UtcNow.ToUnixTimeSeconds(), FileSystem = "exFAT", Name = name })));
 var embeddedBadName = await StorageService.RunAsync(StorageService.PowerShell, StorageService.FormatArguments(Request(9999, "bad/name"), validateOnly: true), CancellationToken.None);
 Check(embeddedBadName.Code == 1 && embeddedBadName.Output.Contains("Nom invalide"), "embedded elevated script receives the request and validates the label (validation only)");
 var embeddedNoDisk = await StorageService.RunAsync(StorageService.PowerShell, StorageService.FormatArguments(Request(9999, "TEST"), validateOnly: true), CancellationToken.None);

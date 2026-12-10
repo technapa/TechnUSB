@@ -83,6 +83,8 @@ public static class StorageService
     public static void ValidateFormat(DiskVolume disk, string fileSystem, string name)
     {
         if (!disk.CanFormat) throw new InvalidOperationException("Formatage refusé : disque interne, protégé, inconnu ou en lecture seule.");
+        if (string.IsNullOrWhiteSpace(disk.VolumeId) || (string.IsNullOrWhiteSpace(disk.Serial) && string.IsNullOrWhiteSpace(disk.PnpId)))
+            throw new InvalidOperationException("Formatage refusé : identité du disque ou du volume incomplète.");
         if (fileSystem is not ("FAT32" or "exFAT" or "NTFS")) throw new ArgumentException("Format non pris en charge.");
         int max = fileSystem == "FAT32" ? 11 : fileSystem == "exFAT" ? 15 : 32;
         if (string.IsNullOrWhiteSpace(name) || name.Length > max || name.Any(c => c < 32 || "\\/:*?\"<>|+.,;=[]".Contains(c)))
@@ -94,7 +96,7 @@ public static class StorageService
     {
         ValidateFormat(disk, fileSystem, name);
         // Values are serialized, never interpolated as executable PowerShell code.
-        var request = Convert.ToBase64String(Encoding.UTF8.GetBytes(JsonSerializer.Serialize(new { disk.DiskNumber, disk.DiskId, disk.Serial, disk.DiskSize, FileSystem = fileSystem, Name = name })));
+        var request = Convert.ToBase64String(Encoding.UTF8.GetBytes(JsonSerializer.Serialize(new { disk.DiskNumber, disk.DiskId, disk.Serial, disk.DiskSize, disk.VolumeId, disk.PnpId, Created = DateTimeOffset.UtcNow.ToUnixTimeSeconds(), FileSystem = fileSystem, Name = name })));
         var start = new ProcessStartInfo(PowerShell) { UseShellExecute = true, Verb = "runas", WindowStyle = ProcessWindowStyle.Hidden };
         // The elevated script travels inside the command line: no file of the application folder runs as administrator.
         foreach (var arg in FormatArguments(request, validateOnly: false)) start.ArgumentList.Add(arg);
